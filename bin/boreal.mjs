@@ -3,6 +3,8 @@ import { bundleFileLimit, verifyPortable } from '../lib/archive/portable.mjs';
 import { Casebook } from '../lib/casebook/service.mjs';
 import { CaseStore } from '../lib/casebook/store.mjs';
 import { EvidenceError, requireEvidence } from '../lib/checks.mjs';
+import { GovernanceService } from '../lib/governance/service.mjs';
+import { GovernanceStore } from '../lib/governance/store.mjs';
 import { maxPacketBytes } from '../lib/trace/wire.mjs';
 
 const jsonLimit = 4 * 1024 * 1024;
@@ -52,7 +54,23 @@ const commands = new Map([
   ['verify', { syntax: 'verify <案件>', run: (api, name) => api.verify(name) }],
   ['bundle', { syntax: 'bundle <案件>', run: (api, name) => api.bundle(name) }],
   ['compare', { syntax: 'compare <基准案件> <候选案件>', run: (api, left, right) => api.compare(left, right) }],
-  ['release', { syntax: 'release <版本>', run: (api, release) => api.release(release) }]
+  ['release', { syntax: 'release <版本>', run: (api, release) => api.release(release) }],
+  ['bind-unit', { governance: true, syntax: 'bind-unit <绑定文件>',
+    run: (api, file) => api.bind(json(file)) }],
+  ['withdraw-unit', { governance: true, syntax: 'withdraw-unit <撤回文件>',
+    run: (api, file) => api.withdraw(json(file)) }],
+  ['replace-unit', { governance: true, syntax: 'replace-unit <替换文件>',
+    run: (api, file) => api.replace(json(file)) }],
+  ['approve-unit', { governance: true, syntax: 'approve-unit <批准文件>',
+    run: (api, file) => api.approve(json(file)) }],
+  ['publish-unit', { governance: true, syntax: 'publish-unit <发布文件>',
+    run: (api, file) => api.publish(json(file)) }],
+  ['units', { governance: true, syntax: 'units <版本>',
+    run: (api, release) => api.units(release) }],
+  ['rollback', { governance: true, syntax: 'rollback <版本>',
+    run: (api, release) => api.rollback(release) }],
+  ['lineage', { governance: true, syntax: 'lineage <血缘文件>',
+    run: (api, file) => api.lineage(json(file)) }]
 ]);
 
 function usage() {
@@ -74,9 +92,10 @@ function run(args) {
   const command = commands.get(name);
   requireEvidence(flag === '--db' && path && command && command.run.length === argumentsList.length + 1,
     'usage', usage());
-  const store = new CaseStore(path);
+  const store = command.governance ? new GovernanceStore(path) : new CaseStore(path);
   try {
-    console.log(JSON.stringify(command.run(new Casebook(store), ...argumentsList), null, 2));
+    const api = command.governance ? new GovernanceService(store) : new Casebook(store);
+    console.log(JSON.stringify(command.run(api, ...argumentsList), null, 2));
   } finally {
     store.close();
   }

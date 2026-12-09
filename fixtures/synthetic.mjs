@@ -106,3 +106,16 @@ export function recalculateChecksum(bytes) {
   createHash('sha256').update(bytes.subarray(0, stop)).digest().copy(bytes, stop);
   return bytes;
 }
+
+export function governanceCase(name, id, version = 'candidate-14', events = migrationEvents()) {
+  return {
+    name,
+    config: {
+      trace: id,
+      release: version,
+      catalog: new Catalog(catalog).digest,
+      policy
+    },
+    packet: encodePacket(id, events)
+  };
+}
